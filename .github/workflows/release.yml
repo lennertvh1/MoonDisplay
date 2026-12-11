@@ -1,9 +1,18 @@
 name: release
 
-# Maak een release door een versietag te pushen:  git tag v2.2.0 && git push origin v2.2.0
+# Een release maken kan op twee manieren:
+#   - een versietag pushen:          git tag v2.2.0 && git push origin v2.2.0
+#   - een release publiceren op GitHub (de tag wordt dan mee aangemaakt)
 on:
   push:
     tags: ['v*']
+  release:
+    types: [published]
+
+# Beide triggers kunnen voor dezelfde tag afgaan; één build per tag volstaat.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
