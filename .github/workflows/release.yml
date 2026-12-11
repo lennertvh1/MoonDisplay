@@ -1,0 +1,47 @@
+name: release
+
+# Maak een release door een versietag te pushen:  git tag v2.2.0 && git push origin v2.2.0
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Bouwen
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          dotnet publish src/MoonDisplay.csproj -c Release -r win-x64 --self-contained false `
+            -p:PublishSingleFile=true -p:Version=$v -o out
+          dotnet publish src/MoonDisplay.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:Version=$v -o out-standalone
+          New-Item -ItemType Directory release | Out-Null
+          Copy-Item out/MoonDisplay.exe release/MoonDisplay.exe
+          Copy-Item out-standalone/MoonDisplay.exe release/MoonDisplay-standalone.exe
+          foreach ($f in 'MoonDisplay.exe', 'MoonDisplay-standalone.exe') {
+            $h = (Get-FileHash "release/$f" -Algorithm SHA256).Hash.ToLower()
+            "$h  $f" | Out-File -Encoding ascii -NoNewline "release/$f.sha256"
+          }
+
+      - name: Release publiceren
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MoonDisplay ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            release/MoonDisplay.exe
+            release/MoonDisplay.exe.sha256
+            release/MoonDisplay-standalone.exe
+            release/MoonDisplay-standalone.exe.sha256
